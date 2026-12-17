@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Orbītas Sargs — Valmiera</title>
+
+  <!-- iOS PWA un pilnekrāna atbalsts -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Orbītas Sargs" />
+  <meta name="theme-color" content="#04060e" />
+
+  <!-- Iebūvēta Saules un orbītas SVG ikona -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fff6b7'/%3E%3Cstop offset='40%25' stop-color='%23ffb300'/%3E%3Cstop offset='100%25' stop-color='%23ff5722' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='%2304060e'/%3E%3Cellipse cx='50' cy='50' rx='38' ry='15' fill='none' stroke='%2338bdf8' stroke-width='2.5' transform='rotate(-25 50 50)' opacity='0.85'/%3E%3Ccircle cx='50' cy='50' r='24' fill='url(%23g)'/%3E%3Ccircle cx='50' cy='50' r='12' fill='%23fef08a'/%3E%3Ccircle cx='78' cy='37' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fff6b7'/%3E%3Cstop offset='40%25' stop-color='%23ffb300'/%3E%3Cstop offset='100%25' stop-color='%23ff5722' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='%2304060e'/%3E%3Cellipse cx='50' cy='50' rx='38' ry='15' fill='none' stroke='%2338bdf8' stroke-width='2.5' transform='rotate(-25 50 50)' opacity='0.85'/%3E%3Ccircle cx='50' cy='50' r='24' fill='url(%23g)'/%3E%3Ccircle cx='50' cy='50' r='12' fill='%23fef08a'/%3E%3Ccircle cx='78' cy='37' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
+
+  <style>
+    :root {
+      --bg: #04060e;
+      --glass: rgba(10, 16, 34, 0.62);
+      --glass-border: rgba(148, 163, 184, 0.24);
+      --accent: #fbbf24;
+      --accent-glow: rgba(251, 191, 36, 0.35);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Planētas informācijas kartīte (augšā vidū) */
+    #planet-info {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 12px) + 56px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 8px 14px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 25;
+      max-width: min(350px, 92vw);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    #planet-info.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    #planet-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    #planet-text {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    #planet-name {
+      font-weight: 700;
+      color: #fff;
+      margin-right: 6px;
+    }
+
+    #planet-fact {
+      color: var(--muted);
+    }
+
+    /* Augšējā labā mala: 5 apaļas ikonu pogas (augšējā kreisā mala pilnībā brīva iOS X pogai) */
+    #top-actions {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 12px) + 10px);
+      right: max(12px, env(safe-area-inset-right, 12px));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 35;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.25s ease, border-color 0.2s ease, background 0.2s ease;
+      padding: 0;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn.active {
+      border-color: var(--accent);
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--accent);
+    }
+
+    /* VALMIERA ūdenszīme un Zemes gadu skaitītājs virs apakšējā doka */
+    #valmiera-badge {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 12px) + 114px);
+      left: max(14px, calc(50% - 230px));
+      right: max(14px, calc(50% - 230px));
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      z-index: 15;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      line-height: 1.25;
+    }
+
+    #valmiera-badge .city {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      color: rgba(241, 245, 249, 0.72);
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
+
+    #valmiera-badge .coords {
+      font-size: 8.5px;
+      letter-spacing: 0.08em;
+      color: rgba(148, 163, 184, 0.62);
+      margin-top: 2px;
+    }
+
+    #year-counter {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: rgba(253, 230, 138, 0.78);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.28);
+    }
+
+    /* Apakšējais vadības doks (Bottom Dock ar safe-area) */
+    #bottom-dock {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 12px) + 8px);
+      left: 12px;
+      right: 12px;
+      max-width: 460px;
+      margin: 0 auto;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 20px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 30;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    body.ui-hidden #bottom-dock,
+    body.ui-hidden #valmiera-badge,
+    body.ui-hidden #planet-info {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px);
+    }
+
+    body.ui-hidden #top-actions .hideable {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mode-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 8px 4px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fff;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .mode-btn[data-mode="gravity"].active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(251, 146, 60, 0.65);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 0 4px;
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .slider-group span.val {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      min-width: 34px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="space"></canvas>
+
+  <!-- Planētas informācijas kartīte (augšā vidū) -->
+  <div id="planet-info" role="status" aria-live="polite">
+    <div id="planet-dot"></div>
+    <div id="planet-text">
+      <span id="planet-name"></span>
+      <span id="planet-fact"></span>
+    </div>
+  </div>
+
+  <!-- Augšējā labā mala: 5 apaļas ikonu pogas (augšējā kreisā mala brīva iOS X pogai) -->
+  <div id="top-actions">
+    <button class="icon-btn hideable" id="btn-shower" type="button" title="Asteroīdu lietus" aria-label="Asteroīdu lietus">☄️</button>
+    <button class="icon-btn active hideable" id="btn-sound" type="button" title="Skaņa" aria-label="Skaņa">🔊</button>
+    <button class="icon-btn active hideable" id="btn-trails" type="button" title="Orbītu sliedes" aria-label="Orbītu sliedes">◎</button>
+    <button class="icon-btn hideable" id="btn-reset" type="button" title="Atjaunot sistēmu" aria-label="Atjaunot sistēmu">↺</button>
+    <button class="icon-btn" id="btn-hide" type="button" title="Paslēpt pogas" aria-label="Paslēpt pogas">👁</button>
+  </div>
+
+  <!-- VALMIERA ūdenszīme un Zemes gadu skaitītājs -->
+  <div id="valmiera-badge">
+    <div>
+      <div class="city">VALMIERA</div>
+      <div class="coords">57.5385° N, 25.4242° E · KOSMOSA STACIJA</div>
+    </div>
+    <div id="year-counter">0.0 g.</div>
+  </div>
+
+  <!-- Apakšējais vadības doks -->
+  <div id="bottom-dock">
+    <div class="mode-row">
+      <button class="mode-btn active" type="button" data-mode="asteroid">Asteroīds</button>
+      <button class="mode-btn" type="button" data-mode="gravity">Gravitācija</button>
+      <button class="mode-btn" type="button" data-mode="impulse">Impulss</button>
+    </div>
+    <div class="slider-row">
+      <label class="slider-group">
+        <span>ĀTR.</span>
+        <input type="range" id="speed-slider" min="0" max="6" step="0.2" value="1.2" aria-label="Ātrums" />
+        <span class="val" id="speed-val">1.2x</span>
+      </label>
+      <label class="slider-group">
+        <span>ZOOM</span>
+        <input type="range" id="zoom-slider" min="0.45" max="1.8" step="0.05" value="0.90" aria-label="Mērogs" />
+        <span class="val" id="zoom-val">0.90x</span>
+      </label>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('space');
+      const ctx = canvas.getContext('2d');
+
+      let W = Math.max(1, window.innerWidth);
+      let H = Math.max(1, window.innerHeight);
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        W = Math.max(1, window.innerWidth);
+        H = Math.max(1, window.innerHeight);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // --- Fizikas konstantes un simulācijas stāvoklis ---
+      const G = 420;
+      const SUN_MASS = 1000;
+      const SUN_RADIUS = 26;
+      const STABILIZE_DELAY_SEC = 4.5; // 4.5s brīva kustība pēc sadursmes/impulsa/gravitācijas
+      const STABILIZE_RAMP_SEC = 1.9;  // Pakāpeniska atgriešanās sākotnējā orbītā
+
+      let mode = 'asteroid';
+      let speed = 1.2;
+      let zoom = 0.90;
+      let showTrails = true;
+      let soundEnabled = true; // Skaņa pēc noklusējuma IESLĒGTA
+
+      let audioCtx = null;
+      let droneGain = null;
+      let droneStarted = false;
+      let audioUnlocked = false;
+      let unlockChimePlayed = false;
+
+      let selectedPlanet = null;
+      let followPlanet = null;
+      let camX = 0;
+      let camY = 0;
+      let infoTimer = null;
+      let globalTime = 0;
+      let earthYears = 0;
+
+      // --- Web Audio API (iOS/Safari drošs atbloķētājs bez priekšlaicīgas bloķēšanas) ---
+      function onAudioRunning() {
+        if (!audioCtx || audioCtx.state !== 'running') return;
+        audioUnlocked = true;
+        if (droneGain && soundEnabled) {
+          droneGain.gain.setTargetAtTime(0.06, audioCtx.currentTime, 0.25);
+        }
+        if (soundEnabled && !unlockChimePlayed) {
+          unlockChimePlayed = true;
+          playChime();
+        }
+      }
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          droneGain = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+
+          osc1.type = 'sine';
+          osc1.frequency.value = 55;
+          osc2.type = 'triangle';
+          osc2.frequency.value = 82.41;
+
+          filter.type = 'lowpass';
+          filter.frequency.value = 210;
+
+          // Sākam ar 0.0 un plūstoši palielinām līdz 0.06, kad AudioContext ir 'running'
+          droneGain.gain.value = 0.0;
+
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(droneGain);
+          droneGain.connect(audioCtx.destination);
+
+          osc1.start();
+          osc2.start();
+          droneStarted = true;
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(() => {
+            onAudioRunning();
+          }).catch(() => {});
+        } else if (audioCtx.state === 'running') {
+          onAudioRunning();
+        }
+      }
+
+      function playChime() {
+        if (!audioCtx || !soundEnabled || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14); // G5
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      function playBoom(intensity = 0.7) {
+        if (!audioCtx || !soundEnabled || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        const startFreq = 135 + Math.random() * 50;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.34);
+        const peak = Math.min(0.45, Math.max(0.24, 0.28 + intensity * 0.16));
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      function unlockAudio() {
+        initAudio();
+        if (!audioCtx) return;
+
+        if (audioCtx.state !== 'running' || !droneStarted) {
+          try {
+            // Klusuma buferis iPhone/Safari skaņas atbloķēšanai
+            const buf = audioCtx.createBuffer(1, 1, 22050);
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(audioCtx.destination);
+            src.start(0);
+          } catch (err) {}
+
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().then(() => {
+              onAudioRunning();
+            }).catch(() => {});
+          }
+        } else if (!audioUnlocked) {
+          onAudioRunning();
+        }
+      }
+
+      ['touchstart', 'touchend', 'pointerdown', 'click'].forEach((evt) => {
+        window.addEventListener(evt, () => {
+          if (!audioCtx || audioCtx.state !== 'running' || !droneStarted || !audioUnlocked) {
+            unlockAudio();
+          }
+        }, { passive: true });
+      });
+
+      function toggleSound() {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById('btn-sound');
+        if (btn) {
+          btn.textContent = soundEnabled ? '🔊' : '🔇';
+          btn.classList.toggle('active', soundEnabled);
+        }
+        if (soundEnabled) {
+          unlockAudio();
+          if (droneGain && audioCtx && audioCtx.state === 'running') {
+            droneGain.gain.setTargetAtTime(0.06, audioCtx.currentTime, 0.2);
+          }
+          playChime();
+        } else if (droneGain && audioCtx) {
+          droneGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.2);
+        }
+      }
+
+      ['touchstart', 'touchend', 'pointerdown', 'click'].forEach((evt) => {
+        window.addEventListener(evt, unlockAudio, { passive: true });
+      });
+
+      function toggleSound() {
+        unlockAudio();
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById('btn-sound');
+        if (btn) {
+          btn.textContent = soundEnabled ? '🔊' : '🔇';
+          btn.classList.toggle('active', soundEnabled);
+        }
+        if (droneGain && audioCtx) {
+          droneGain.gain.setTargetAtTime(soundEnabled ? 0.06 : 0.0, audioCtx.currentTime, 0.2);
+        }
+        if (soundEnabled) playChime();
+      }
+
+      // --- UI elementi ---
+      const planetInfoEl = document.getElementById('planet-info');
+      const planetDotEl = document.getElementById('planet-dot');
+      const planetNameEl = document.getElementById('planet-name');
+      const planetFactEl = document.getElementById('planet-fact');
+      const yearCounterEl = document.getElementById('year-counter');
+      const speedSlider = document.getElementById('speed-slider');
+      const speedVal = document.getElementById('speed-val');
+      const zoomSlider = document.getElementById('zoom-slider');
+      const zoomVal = document.getElementById('zoom-val');
+
+      // --- Fona zvaigznes un asteroīdu josla ---
+      const stars = Array.from({ length: 180 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: Math.random() * 1.4 + 0.3,
+        a: Math.random() * 0.6 + 0.28,
+        tw: Math.random() * 0.02 + 0.005,
+        ph: Math.random() * Math.PI * 2
+      }));
+
+      // 150 akmeņu asteroīdu josla starp Marsu (164) un Jupiteru (222)
+      const beltAsteroids = Array.from({ length: 150 }, () => {
+        const dist = 180 + Math.random() * 30;
+        return {
+          dist,
+          angle: Math.random() * Math.PI * 2,
+          speed: (0.14 + Math.random() * 0.08) * (195 / dist),
+          r: Math.random() * 1.35 + 0.45,
+          alpha: Math.random() * 0.45 + 0.2,
+          color: Math.random() > 0.35 ? '#cbd5e1' : '#94a3b8'
+        };
+      });
+
+      const shootingStars = [];
+      const particles = [];
+      const shockwaves = [];
+      const asteroids = [];
+      let planets = [];
+      let comet = null;
+      let cometCooldown = 7;
+
+      // Visas 8 planētas ar J2000 orbitālajiem datiem
+      const PLANET_DEFS = [
+        { name: 'Merkurs', r: 4.6, dist: 62, mass: 1.0, color: '#cbd5e1', l0: 252.25, period: 87.97, fact: 'Ātrākā planēta — 88 dienas ap Sauli.' },
+        { name: 'Venera', r: 6.6, dist: 92, mass: 2.2, color: '#fde68a', l0: 181.98, period: 224.70, fact: 'Karstākā planēta Saules sistēmā.' },
+        { name: 'Zeme', r: 7.4, dist: 128, mass: 2.8, color: '#38bdf8', moon: true, l0: 100.46, period: 365.256, fact: 'Mūsu mājas ar rotējošu Mēnesi.' },
+        { name: 'Marss', r: 5.8, dist: 164, mass: 1.6, color: '#f87171', l0: 355.45, period: 686.98, fact: 'Sarkanā planēta ar augstāko vulkānu.' },
+        { name: 'Jupiters', r: 15.2, dist: 222, mass: 24, color: '#fdba74', bands: true, l0: 34.40, period: 4332.59, fact: 'Lielākā planēta — gāzu milzis.' },
+        { name: 'Saturns', r: 12.6, dist: 282, mass: 18, color: '#fcd34d', rings: true, l0: 49.94, period: 10759.22, fact: 'Slavens ar ledus un akmens gredzeniem.' },
+        { name: 'Urāns', r: 9.2, dist: 334, mass: 9, color: '#67e8f9', l0: 313.23, period: 30688.5, fact: 'Rotē gandrīz guļus uz sāniem.' },
+        { name: 'Neptūns', r: 8.8, dist: 382, mass: 9.5, color: '#60a5fa', l0: 304.88, period: 60182.0, fact: 'Tālākā planēta ar stiprākajiem vējiem.' }
+      ];
+
+      function initSystem() {
+        // J2000.0 epoha: 2000-01-01T12:00:00Z
+        const j2000Ms = Date.UTC(2000, 0, 1, 12, 0, 0);
+        const daysSinceJ2000 = (Date.now() - j2000Ms) / 86400000;
+
+        planets = PLANET_DEFS.map((d) => {
+          const deg = (d.l0 + (360 * daysSinceJ2000) / d.period) % 360;
+          const angle = (deg * Math.PI) / 180;
+          const v = Math.sqrt((G * SUN_MASS) / d.dist);
+          return {
+            ...d,
+            targetDist: d.dist,
+            targetSpeed: v,
+            x: Math.cos(angle) * d.dist,
+            y: Math.sin(angle) * d.dist,
+            vx: -Math.sin(angle) * v,
+            vy: Math.cos(angle) * v,
+            trail: [],
+            moonAngle: Math.random() * Math.PI * 2,
+            stabilizeDelay: 0,
+            stabilizeRamp: 1
+          };
+        });
+
+        asteroids.length = 0;
+        particles.length = 0;
+        shockwaves.length = 0;
+        selectedPlanet = null;
+        followPlanet = null;
+        camX = 0;
+        camY = 0;
+        earthYears = 0;
+        comet = null;
+        cometCooldown = 6;
+        yearCounterEl.textContent = '0.0 g.';
+        planetInfoEl.classList.remove('visible');
+      }
+
+      // Inicializējam uzreiz, lai visas 8 planētas būtu redzamas jau 1. kadrā
+      initSystem();
+
+      function perturbPlanet(p) {
+        p.stabilizeDelay = STABILIZE_DELAY_SEC;
+        p.stabilizeRamp = 0;
+      }
+
+      function spawnComet() {
+        const side = Math.random() * Math.PI * 2;
+        const startDist = 520;
+        const x = Math.cos(side) * startDist;
+        const y = Math.sin(side) * startDist;
+        const inwardAngle = Math.atan2(-y, -x);
+        const aimAngle = inwardAngle + (Math.random() < 0.5 ? 0.38 : -0.38);
+        const spd = 115 + Math.random() * 35;
+        comet = {
+          x,
+          y,
+          vx: Math.cos(aimAngle) * spd,
+          vy: Math.sin(aimAngle) * spd,
+          r: 3.2
+        };
+      }
+
+      function toWorld(sx, sy) {
+        return {
+          x: (sx - W / 2) / zoom + camX,
+          y: (sy - H / 2) / zoom + camY
+        };
+      }
+
+      function showPlanetInfo(p) {
+        selectedPlanet = p;
+        followPlanet = p;
+        planetDotEl.style.background = p.color;
+        planetDotEl.style.boxShadow = `0 0 8px ${p.color}`;
+        planetNameEl.textContent = p.name;
+        planetFactEl.textContent = p.fact;
+        planetInfoEl.classList.add('visible');
+        clearTimeout(infoTimer);
+        infoTimer = setTimeout(() => {
+          planetInfoEl.classList.remove('visible');
+          selectedPlanet = null;
+        }, 4500);
+      }
+
+      function spawnExplosion(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = Math.random() * 85 + 25;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 1,
+            decay: Math.random() * 1.6 + 0.8,
+            r: Math.random() * 2.4 + 0.9,
+            color
+          });
+        }
+        shockwaves.push({ x, y, r: 4, maxR: 46, life: 1, color });
+        playBoom(count / 18);
+      }
+
+      function triggerAsteroidShower() {
+        unlockAudio();
+        playBoom(1.0);
+        const edgeAngle = Math.random() * Math.PI * 2;
+        const baseDist = 460;
+        for (let i = 0; i < 18; i++) {
+          const a = edgeAngle + (Math.random() - 0.5) * 0.55;
+          const x = Math.cos(a) * (baseDist + Math.random() * 110);
+          const y = Math.sin(a) * (baseDist + Math.random() * 110);
+          const tx = (Math.random() - 0.5) * 260;
+          const ty = (Math.random() - 0.5) * 260;
+          const len = Math.hypot(tx - x, ty - y) || 1;
+          const spd = 150 + Math.random() * 100;
+          asteroids.push({
+            x, y,
+            vx: ((tx - x) / len) * spd,
+            vy: ((ty - y) / len) * spd,
+            r: Math.random() * 3.0 + 2.0,
+            mass: 1.8 + Math.random() * 2.2,
+            trail: []
+          });
+        }
+      }
+
+      function triggerImpulse(wx, wy) {
+        unlockAudio();
+        playBoom(1.05);
+        shockwaves.push({ x: wx, y: wy, r: 8, maxR: 160, life: 1, color: '#fbbf24' });
+        for (let i = 0; i < planets.length; i++) {
+          const p = planets[i];
+          const dx = p.x - wx;
+          const dy = p.y - wy;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist < 220) {
+            const force = (1 - dist / 220) * 130;
+            p.vx += (dx / dist) * force;
+            p.vy += (dy / dist) * force;
+            perturbPlanet(p);
+          }
+        }
+        for (let i = 0; i < asteroids.length; i++) {
+          const a = asteroids[i];
+          const dx = a.x - wx;
+          const dy = a.y - wy;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist < 240) {
+            const force = (1 - dist / 240) * 190;
+            a.vx += (dx / dist) * force;
+            a.vy += (dy / dist) * force;
+          }
+        }
+      }
+
+      // --- Peles, pieskārienu un Pinch-to-Zoom vadība ---
+      let isDown = false;
+      let dragStart = null;
+      let dragScreenStart = null;
+      let pointerWorld = { x: 0, y: 0 };
+      let isPinching = false;
+      let pinchStartDist = 0;
+      let pinchStartZoom = zoom;
+
+      function setZoom(val) {
+        zoom = Math.max(0.45, Math.min(1.8, val));
+        zoomSlider.value = zoom.toFixed(2);
+        zoomVal.textContent = zoom.toFixed(2) + 'x';
+      }
+
+      function handleStart(sx, sy) {
+        if (!audioCtx || audioCtx.state !== 'running') {
+          unlockAudio();
+        }
+        const w = toWorld(sx, sy);
+        pointerWorld = w;
+        dragScreenStart = { x: sx, y: sy };
+        isDown = true;
+
+        if (mode === 'asteroid') {
+          dragStart = { x: w.x, y: w.y };
+        } else if (mode === 'impulse') {
+          triggerImpulse(w.x, w.y);
+        }
+      }
+
+      function handleMove(sx, sy) {
+        if (!isDown) return;
+        pointerWorld = toWorld(sx, sy);
+      }
+
+      function handleEnd(sx, sy) {
+        if (!isDown) return;
+        const w = toWorld(sx, sy);
+        const screenMove = dragScreenStart
+          ? Math.hypot(sx - dragScreenStart.x, sy - dragScreenStart.y)
+          : 0;
+
+        if (screenMove < 12) {
+          const hit = planets.find(
+            (p) => Math.hypot(p.x - w.x, p.y - w.y) < p.r + 16 / zoom
+          );
+          if (hit) {
+            showPlanetInfo(hit);
+          } else if (mode !== 'impulse') {
+            followPlanet = null;
+            selectedPlanet = null;
+            planetInfoEl.classList.remove('visible');
+          }
+        } else if (mode === 'asteroid' && dragStart) {
+          const dx = dragStart.x - w.x;
+          const dy = dragStart.y - w.y;
+          if (Math.hypot(dx, dy) > 8) {
+            asteroids.push({
+              x: dragStart.x,
+              y: dragStart.y,
+              vx: dx * 2.1,
+              vy: dy * 2.1,
+              r: 4.2,
+              mass: 3.4,
+              trail: []
+            });
+          }
+        }
+
+        isDown = false;
+        dragStart = null;
+        dragScreenStart = null;
+      }
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 2) {
+          isPinching = true;
+          isDown = false;
+          dragStart = null;
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          pinchStartZoom = zoom;
+        } else if (e.touches.length === 1 && !isPinching) {
+          handleStart(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 2 && isPinching) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (pinchStartDist > 10) {
+            setZoom(pinchStartZoom * (dist / pinchStartDist));
+          }
+        } else if (e.touches.length === 1 && !isPinching) {
+          handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (isPinching) {
+          if (e.touches.length < 2) isPinching = false;
+          return;
+        }
+        if (e.changedTouches.length > 0) {
+          handleEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+      });
+
+      canvas.addEventListener('mousedown', (e) => handleStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', (e) => handleEnd(e.clientX, e.clientY));
+
+      // --- UI notikumi ---
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!audioCtx || audioCtx.state !== 'running') unlockAudio();
+          document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          mode = btn.dataset.mode;
+        });
+      });
+
+      document.getElementById('btn-shower').addEventListener('click', triggerAsteroidShower);
+      document.getElementById('btn-sound').addEventListener('click', toggleSound);
+      document.getElementById('btn-trails').addEventListener('click', (e) => {
+        if (!audioCtx || audioCtx.state !== 'running') unlockAudio();
+        showTrails = !showTrails;
+        e.currentTarget.classList.toggle('active', showTrails);
+        if (!showTrails) planets.forEach((p) => (p.trail.length = 0));
+      });
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        if (!audioCtx || audioCtx.state !== 'running') unlockAudio();
+        initSystem();
+      });
+      document.getElementById('btn-hide').addEventListener('click', () => {
+        if (!audioCtx || audioCtx.state !== 'running') unlockAudio();
+        document.body.classList.toggle('ui-hidden');
+      });
+
+      speedSlider.addEventListener('input', () => {
+        speed = parseFloat(speedSlider.value) || 0;
+        speedVal.textContent = speed.toFixed(1) + 'x';
+      });
+
+      zoomSlider.addEventListener('input', () => {
+        setZoom(parseFloat(zoomSlider.value) || 0.9);
+      });
+
+      // --- Galvenā simulācijas cilpa ---
+      let lastTime = performance.now();
+
+      function step(now) {
+        const rawDt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
+        lastTime = now;
+        const dt = Math.min(rawDt * speed, 0.08);
+        globalTime += rawDt;
+
+        // Zemes gadu skaitītājs
+        earthYears += dt / 4.44;
+        yearCounterEl.textContent = earthYears.toFixed(1) + ' g.';
+
+        // Kameras sekošana (Camera Follow)
+        if (followPlanet) {
+          camX += (followPlanet.x - camX) * Math.min(1, rawDt * 6);
+          camY += (followPlanet.y - camY) * Math.min(1, rawDt * 6);
+        } else {
+          camX += (0 - camX) * Math.min(1, rawDt * 5);
+          camY += (0 - camY) * Math.min(1, rawDt * 5);
+        }
+
+        // Kosmosa fons
+        const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.78);
+        bgGrad.addColorStop(0, '#0a122a');
+        bgGrad.addColorStop(0.55, '#050814');
+        bgGrad.addColorStop(1, '#04060e');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Mirgojošās zvaigznes
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.ph += s.tw;
+          ctx.fillStyle = `rgba(226, 232, 240, ${s.a * (0.68 + 0.32 * Math.sin(s.ph))})`;
+          ctx.beginPath();
+          ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Krītošās zvaigznes
+        if (Math.random() < 0.008 && shootingStars.length < 2) {
+          shootingStars.push({
+            x: Math.random() * W,
+            y: Math.random() * H * 0.5,
+            vx: (Math.random() * 200 + 160) * (Math.random() < 0.5 ? 1 : -1),
+            vy: Math.random() * 120 + 70,
+            life: 1
+          });
+        }
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const ss = shootingStars[i];
+          ss.x += ss.vx * rawDt;
+          ss.y += ss.vy * rawDt;
+          ss.life -= rawDt * 1.4;
+          if (ss.life <= 0) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+          ctx.strokeStyle = `rgba(186, 230, 253, ${ss.life})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(ss.x, ss.y);
+          ctx.lineTo(ss.x - ss.vx * 0.08, ss.y - ss.vy * 0.08);
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-camX, -camY);
+
+        // Asteroīdu josla starp Marsu un Jupiteru
+        for (let i = 0; i < beltAsteroids.length; i++) {
+          const b = beltAsteroids[i];
+          b.angle += b.speed * dt;
+          ctx.fillStyle = b.color;
+          ctx.globalAlpha = b.alpha;
+          ctx.beginPath();
+          ctx.arc(Math.cos(b.angle) * b.dist, Math.sin(b.angle) * b.dist, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Melnais caurums / akrecijas disks gravitācijas režīmā
+        if (isDown && mode === 'gravity') {
+          ctx.save();
+          ctx.translate(pointerWorld.x, pointerWorld.y);
+
+          const bhGlow = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);
+          bhGlow.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          bhGlow.addColorStop(0.24, 'rgba(251, 146, 60, 0.9)');
+          bhGlow.addColorStop(0.48, 'rgba(56, 189, 248, 0.4)');
+          bhGlow.addColorStop(1, 'rgba(4, 6, 14, 0)');
+          ctx.fillStyle = bhGlow;
+          ctx.beginPath();
+          ctx.arc(0, 0, 74, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(globalTime * 2.8);
+          ctx.strokeStyle = 'rgba(251, 146, 60, 0.78)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 42, 16, 0.25, 0, Math.PI * 1.45);
+          ctx.stroke();
+
+          ctx.fillStyle = '#000000';
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Planētu fizika ar aizkavētu orbītas stabilizāciju un anti-stick barjeru
+        for (let i = 0; i < planets.length; i++) {
+          const p = planets[i];
+
+          if (p.stabilizeDelay > 0) {
+            p.stabilizeDelay = Math.max(0, p.stabilizeDelay - rawDt);
+            p.stabilizeRamp = 0;
+          } else if (p.stabilizeRamp < 1) {
+            p.stabilizeRamp = Math.min(1, p.stabilizeRamp + rawDt / STABILIZE_RAMP_SEC);
+          }
+
+          if (dt > 0) {
+            const dist = Math.hypot(p.x, p.y) || 1;
+            const rx = p.x / dist;
+            const ry = p.y / dist;
+
+            // Droša Saules gravitācija
+            const gravDist = Math.max(dist, p.targetDist * 0.65);
+            const acc = (G * SUN_MASS) / (gravDist * gravDist + 900);
+            p.vx -= rx * acc * dt;
+            p.vy -= ry * acc * dt;
+
+            // Melnā cauruma / Gravitācijas pievilkšana
+            if (isDown && mode === 'gravity') {
+              const gx = pointerWorld.x - p.x;
+              const gy = pointerWorld.y - p.y;
+              const gdSq = gx * gx + gy * gy + 700;
+              const gd = Math.sqrt(gdSq) || 1;
+              const gAcc = (G * 520) / gdSq;
+              p.vx += (gx / gd) * gAcc * dt;
+              p.vy += (gy / gd) * gAcc * dt;
+              if (gd < 280) perturbPlanet(p);
+            }
+
+            // Anti-stick atgrūšanas barjera pie Saules virsmas
+            const safeR = Math.max(52, p.targetDist * 0.6);
+            if (dist < safeR) {
+              const push = (safeR - dist) * 18;
+              p.vx += rx * push * dt;
+              p.vy += ry * push * dt;
+
+              const vrIn = p.vx * rx + p.vy * ry;
+              if (vrIn < 0) {
+                p.vx -= 1.35 * vrIn * rx;
+                p.vy -= 1.35 * vrIn * ry;
+              }
+              p.stabilizeDelay = Math.min(p.stabilizeDelay, 0.8);
+            }
+
+            // Aizkavēta, kritiski slāpēta orbītas stabilizācija
+            if (p.stabilizeDelay <= 0 && p.stabilizeRamp > 0) {
+              const k = p.stabilizeRamp;
+              const vr = p.vx * rx + p.vy * ry;
+              const radialError = p.targetDist - dist;
+              const radialRestore = radialError * 1.15 - vr * 1.6;
+              p.vx += rx * radialRestore * k * dt;
+              p.vy += ry * radialRestore * k * dt;
+
+              const tx = -ry;
+              const ty = rx;
+              const currentVt = p.vx * tx + p.vy * ty;
+              const vtSign = currentVt >= 0 ? 1 : -1;
+              const vtError = (p.targetSpeed * vtSign - currentVt) * 1.4;
+              p.vx += tx * vtError * k * dt;
+              p.vy += ty * vtError * k * dt;
+            }
+
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.moonAngle += dt * 3.5;
+
+            // Cietā minimālā robeža (46px) un ārējā robeža (900px)
+            const newDist = Math.hypot(p.x, p.y) || 1;
+            if (newDist < 46) {
+              const nx = p.x / newDist;
+              const ny = p.y / newDist;
+              p.x = nx * 46;
+              p.y = ny * 46;
+              const vn = p.vx * nx + p.vy * ny;
+              if (vn < 0) {
+                p.vx -= 1.8 * vn * nx;
+                p.vy -= 1.8 * vn * ny;
+              }
+              p.stabilizeDelay = Math.min(p.stabilizeDelay, 0.8);
+            } else if (newDist > 900) {
+              const nx = p.x / newDist;
+              const ny = p.y / newDist;
+              p.x = nx * 900;
+              p.y = ny * 900;
+              const vn = p.vx * nx + p.vy * ny;
+              if (vn > 0) {
+                p.vx -= 1.4 * vn * nx;
+                p.vy -= 1.4 * vn * ny;
+              }
+            }
+
+            // Drošības pārbaude pret NaN / bezgalību
+            if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.vx) || !Number.isFinite(p.vy)) {
+              p.x = p.targetDist;
+              p.y = 0;
+              p.vx = 0;
+              p.vy = p.targetSpeed;
+              p.stabilizeDelay = 0;
+              p.stabilizeRamp = 1;
+            }
+
+            if (showTrails) {
+              p.trail.push({ x: p.x, y: p.y });
+              if (p.trail.length > 68) p.trail.shift();
+            }
+          }
+
+          // Orbītas sliede
+          if (showTrails && p.trail.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(p.trail[0].x, p.trail[0].y);
+            for (let t = 1; t < p.trail.length; t++) {
+              ctx.lineTo(p.trail[t].x, p.trail[t].y);
+            }
+            ctx.strokeStyle = p === selectedPlanet ? p.color : p.color + '55';
+            ctx.lineWidth = p === selectedPlanet ? 2.2 : 1.1;
+            ctx.stroke();
+          }
+        }
+
+        // Planētu savstarpējā elastīgā atlēkšana (bez saplūšanas!)
+        for (let i = 0; i < planets.length; i++) {
+          for (let j = i + 1; j < planets.length; j++) {
+            const p1 = planets[i];
+            const p2 = planets[j];
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            const minDist = p1.r + p2.r;
+
+            if (dist < minDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = minDist - dist;
+              const totalMass = p1.mass + p2.mass;
+
+              p1.x -= nx * overlap * (p2.mass / totalMass);
+              p1.y -= ny * overlap * (p2.mass / totalMass);
+              p2.x += nx * overlap * (p1.mass / totalMass);
+              p2.y += ny * overlap * (p1.mass / totalMass);
+
+              const rvx = p2.vx - p1.vx;
+              const rvy = p2.vy - p1.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+
+              if (velAlongNormal < 0) {
+                const restitution = 0.72;
+                const impulse = (-(1 + restitution) * velAlongNormal) / (1 / p1.mass + 1 / p2.mass);
+                p1.vx -= (impulse * nx) / p1.mass;
+                p1.vy -= (impulse * ny) / p1.mass;
+                p2.vx += (impulse * nx) / p2.mass;
+                p2.vy += (impulse * ny) / p2.mass;
+
+                perturbPlanet(p1);
+                perturbPlanet(p2);
+                spawnExplosion(p1.x + nx * p1.r, p1.y + ny * p1.r, '#bae6fd', 12);
+              }
+            }
+          }
+        }
+
+        // Komēta ar saules vēja asti (vienmēr vērsta prom no Saules)
+        if (!comet) {
+          cometCooldown -= rawDt;
+          if (cometCooldown <= 0) {
+            spawnComet();
+            cometCooldown = 14 + Math.random() * 10;
+          }
+        } else {
+          if (dt > 0) {
+            const cd = Math.hypot(comet.x, comet.y) || 1;
+            const cAcc = (G * SUN_MASS) / (cd * cd + 900);
+            comet.vx -= (comet.x / cd) * cAcc * dt;
+            comet.vy -= (comet.y / cd) * cAcc * dt;
+            comet.x += comet.vx * dt;
+            comet.y += comet.vy * dt;
+          }
+          const sunDist = Math.hypot(comet.x, comet.y) || 1;
+          if (sunDist < SUN_RADIUS + 4 || sunDist > 760) {
+            comet = null;
+          } else {
+            const tailDirX = comet.x / sunDist;
+            const tailDirY = comet.y / sunDist;
+            const tailLen = Math.max(24, Math.min(95, 11000 / sunDist));
+            const tailGrad = ctx.createLinearGradient(
+              comet.x, comet.y,
+              comet.x + tailDirX * tailLen,
+              comet.y + tailDirY * tailLen
+            );
+            tailGrad.addColorStop(0, 'rgba(186, 230, 253, 0.85)');
+            tailGrad.addColorStop(0.4, 'rgba(56, 189, 248, 0.35)');
+            tailGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.strokeStyle = tailGrad;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(comet.x, comet.y);
+            ctx.lineTo(comet.x + tailDirX * tailLen, comet.y + tailDirY * tailLen);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f0f9ff';
+            ctx.beginPath();
+            ctx.arc(comet.x, comet.y, comet.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Asteroīdu fizika un sadursmes
+        for (let i = asteroids.length - 1; i >= 0; i--) {
+          const a = asteroids[i];
+          if (dt > 0) {
+            const dist = Math.hypot(a.x, a.y) || 1;
+            const acc = (G * SUN_MASS) / (dist * dist + 600);
+            a.vx -= (a.x / dist) * acc * dt;
+            a.vy -= (a.y / dist) * acc * dt;
+
+            if (isDown && mode === 'gravity') {
+              const gx = pointerWorld.x - a.x;
+              const gy = pointerWorld.y - a.y;
+              const gdSq = gx * gx + gy * gy + 400;
+              const gd = Math.sqrt(gdSq) || 1;
+              const gAcc = (G * 850) / gdSq;
+              a.vx += (gx / gd) * gAcc * dt;
+              a.vy += (gy / gd) * gAcc * dt;
+              if (gd < 18) {
+                spawnExplosion(a.x, a.y, '#38bdf8', 10);
+                asteroids.splice(i, 1);
+                continue;
+              }
+            }
+
+            a.x += a.vx * dt;
+            a.y += a.vy * dt;
+            a.trail.push({ x: a.x, y: a.y });
+            if (a.trail.length > 14) a.trail.shift();
+          }
+
+          const sunDist = Math.hypot(a.x, a.y);
+          if (sunDist < SUN_RADIUS + 2 || sunDist > 920) {
+            if (sunDist < SUN_RADIUS + 2) spawnExplosion(a.x, a.y, '#fbbf24', 10);
+            asteroids.splice(i, 1);
+            continue;
+          }
+
+          let hit = false;
+          for (let j = 0; j < planets.length; j++) {
+            const p = planets[j];
+            if (Math.hypot(a.x - p.x, a.y - p.y) < p.r + a.r) {
+              const totalMass = p.mass + a.mass;
+              p.vx = (p.vx * p.mass + a.vx * a.mass) / totalMass;
+              p.vy = (p.vy * p.mass + a.vy * a.mass) / totalMass;
+              perturbPlanet(p);
+              spawnExplosion(a.x, a.y, p.color, 16);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) {
+            asteroids.splice(i, 1);
+            continue;
+          }
+
+          if (a.trail.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(a.trail[0].x, a.trail[0].y);
+            for (let t = 1; t < a.trail.length; t++) ctx.lineTo(a.trail[t].x, a.trail[t].y);
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.58)';
+            ctx.lineWidth = a.r * 0.9;
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Saule
+        const sunGlow = ctx.createRadialGradient(0, 0, 12, 0, 0, 72);
+        sunGlow.addColorStop(0, '#fff7cc');
+        sunGlow.addColorStop(0.32, '#fbbf24');
+        sunGlow.addColorStop(0.68, 'rgba(249, 115, 22, 0.25)');
+        sunGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 72, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, SUN_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Planētas ar 3D dienas/nakts ēnojumu
+        for (let i = 0; i < planets.length; i++) {
+          const p = planets[i];
+          ctx.save();
+          ctx.translate(p.x, p.y);
+
+          if (p.rings) {
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.r * 1.95, p.r * 0.62, -0.35, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (p.bands) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = 'rgba(180, 83, 9, 0.36)';
+            ctx.fillRect(-p.r, -3, p.r * 2, 2.6);
+            ctx.fillRect(-p.r, 2.5, p.r * 2, 2.2);
+            ctx.restore();
+          }
+
+          // 3D dienas/nakts ēnas puslode (vienmēr prom no Saules)
+          const sunAngle = Math.atan2(-p.y, -p.x);
+          const lx = Math.cos(sunAngle) * p.r * 0.45;
+          const ly = Math.sin(sunAngle) * p.r * 0.45;
+          const shade = ctx.createRadialGradient(lx, ly, p.r * 0.12, 0, 0, p.r * 1.08);
+          shade.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+          shade.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+          shade.addColorStop(1, 'rgba(2, 4, 14, 0.8)');
+          ctx.fillStyle = shade;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r + 0.3, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (p.moon) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(
+              Math.cos(p.moonAngle) * (p.r + 7.5),
+              Math.sin(p.moonAngle) * (p.r + 7.5),
+              2,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          }
+
+          // Smalks planētas nosaukums pie zoom >= 1.15 vai kad planēta ir izvēlēta
+          if (zoom >= 1.15 || p === selectedPlanet || p === followPlanet) {
+            ctx.fillStyle = 'rgba(241, 245, 249, 0.78)';
+            ctx.font = '600 9px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(p.name, 0, p.r + 12);
+          }
+
+          ctx.restore();
+        }
+
+        // Kaķenes līnija asteroīda režīmā
+        if (isDown && mode === 'asteroid' && dragStart) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(dragStart.x, dragStart.y);
+          ctx.lineTo(pointerWorld.x, pointerWorld.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Daļiņas un triecienviļņi
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * rawDt;
+          pt.y += pt.vy * rawDt;
+          pt.life -= pt.decay * rawDt;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.fillStyle = pt.color;
+          ctx.globalAlpha = pt.life;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (sw.maxR - sw.r) * rawDt * 6;
+          sw.life -= rawDt * 1.8;
+          if (sw.life <= 0) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = sw.life * 0.6;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+        requestAnimationFrame(step);
+      }
+
+      window.onload = function () {
+        resize();
+        requestAnimationFrame(step);
+      };
+    })();
+  </script>
+</body>
+</html>
